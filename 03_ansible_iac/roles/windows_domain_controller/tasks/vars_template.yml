@@ -1,0 +1,91 @@
+---
+# Configuration Globale
+ad_domain: "DC=enterprise,DC=local"
+ad_root_ou: "OU=enterprise,{{ ad_domain }}"
+fs_root: "C:/Partages_enterprise"
+
+# En production, cette variable est dans un fichier chiffré via ansible-vault
+# default_password: "enterprisePassword2026!"
+
+# Départements
+departements:
+  - Direction
+  - Developpement
+  - Graphisme
+  - Audio
+  - Testeur
+  - IT
+
+# Liste des employés (Extrait optimisé)
+employes:
+  # --- DIRECTION / PRODUCTION ---
+  - { prenom: "Amber", nom: "Turcotte", dept: "Direction", state: "present" }
+  - { prenom: "Pascal", nom: "Marcoux", dept: "Direction", state: "present" }
+  - { prenom: "Nicolas", nom: "Roux", dept: "Direction", state: "present" }
+  - { prenom: "Monique", nom: "Chretien", dept: "Direction", state: "absent" }
+  - { prenom: "Odette", nom: "Couturier", dept: "Direction", state: "present" }
+  - { prenom: "Gifford", nom: "Favreau", dept: "Direction", state: "present" }
+  - { prenom: "Damien", nom: "Fluet", dept: "Direction", state: "present" }
+
+  # --- DEVELOPPEMENT ---
+  - { prenom: "Alexandre", nom: "Fournier", dept: "Developpement", state: "present" }
+  - { prenom: "Martine", nom: "Monjeau", dept: "Developpement", state: "present" }
+  - { prenom: "Jeannine", nom: "Champagne", dept: "Developpement", state: "present" }
+  - { prenom: "Henri-Lucas", nom: "Torres", dept: "Developpement", state: "absent" }
+  - { prenom: "Javier", nom: "Baron", dept: "Developpement", state: "present" }
+  - { prenom: "Vick", nom: "Arcouet", dept: "Developpement", state: "present" }
+  - { prenom: "Vincent", nom: "Thomas", dept: "Developpement", state: "absent" }
+  - { prenom: "Hariette", nom: "Gamelin", dept: "Developpement", state: "present" }
+  - { prenom: "Byron", nom: "Aupry", dept: "Developpement", state: "present" }
+  - { prenom: "Thibaut", nom: "de Robin", dept: "Developpement", state: "absent" }
+  - { prenom: "Elise", nom: "Navarro", dept: "Developpement", state: "present" }
+  - { prenom: "Paul", nom: "Poirier", dept: "Developpement", state: "present" }
+
+  # --- GRAPHISME ---
+  - { prenom: "Mathilda", nom: "Allard", dept: "Graphisme", state: "present" }
+  - { prenom: "Morgana", nom: "Lazure", dept: "Graphisme", state: "present" }
+  - { prenom: "Fabrice", nom: "Lang", dept: "Graphisme", state: "present" }
+  - { prenom: "Fauna", nom: "Paquette", dept: "Graphisme", state: "present" }
+  - { prenom: "Philippe", nom: "Leger", dept: "Graphisme", state: "absent" }
+  - { prenom: "Cerise", nom: "Seguin", dept: "Graphisme", state: "present" }
+  - { prenom: "Julienne", nom: "Daigneault", dept: "Graphisme", state: "present" }
+  - { prenom: "Laetitia", nom: "Laurent", dept: "Graphisme", state: "present" }
+  - { prenom: "Antoine", nom: "Cailot", dept: "Graphisme", state: "present" }
+  - { prenom: "Bertrand", nom: "Schneider", dept: "Graphisme", state: "present" }
+
+  # --- AUDIO ---
+  - { prenom: "Emmeline", nom: "Dupy", dept: "Audio", state: "present" }
+  - { prenom: "Raymond", nom: "Lemaire", dept: "Audio", state: "absent" }
+  - { prenom: "Marc", nom: "Anoux", dept: "Audio", state: "present" }
+  - { prenom: "Florence", nom: "Gaulin", dept: "Audio", state: "present" }
+  - { prenom: "Veronique", nom: "Gougeon", dept: "Audio", state: "present" }
+  - { prenom: "Denis", nom: "Ramos", dept: "Audio", state: "present" }
+
+  # --- TESTEUR ---
+  - { prenom: "Gaspar", nom: "Langelier", dept: "Testeur", state: "present" }
+  - { prenom: "Dominique", nom: "Descoteaux", dept: "Testeur", state: "present" }
+  - { prenom: "Cedric", nom: "Caron", dept: "Testeur", state: "present" }
+  - { prenom: "Christiane", nom: "Desaulniers", dept: "Testeur", state: "present" }
+  - { prenom: "Rene", nom: "Ruiz", dept: "Testeur", state: "present" }
+  - { prenom: "Isabelle", nom: "Herve", dept: "Testeur", state: "present" }
+  - { prenom: "Vincent", nom: "Jacob", dept: "Testeur", state: "present" }
+
+  # --- IT ---
+  - { prenom: "Basile", nom: "Andro", dept: "IT", state: "present" }
+  - { prenom: "Calix", nom: "Hoellard", dept: "IT", state: "present" }
+  - { prenom: "Admin", nom: "enterprise", dept: "IT", state: "present" }
+
+# Matrice de Sécurité AGDLP (Ressource -> DL -> GG -> Droits)
+matrice_agdlp:
+  - { share: "DIRECTION$", dl: "DL_DIRECTION_RW", gg: "GG_Direction", rights: "Modify" }
+  - { share: "DEV$", dl: "DL_DEV_RW", gg: "GG_Developpement", rights: "Modify" }
+  - { share: "DEV$", dl: "DL_DEV_R", gg: "GG_IT", rights: "ReadAndExecute" }
+  - { share: "GRAPH$", dl: "DL_GRAPH_RW", gg: "GG_Graphisme", rights: "Modify" }
+  - { share: "IT$", dl: "DL_IT_RW", gg: "GG_IT", rights: "Modify" }
+  - { share: "MARKETING$", dl: "DL_MARKETING_RW", gg: "GG_Audio", rights: "Modify" }
+  - { share: "TEST$", dl: "DL_TEST_RW", gg: "GG_Testeur", rights: "Modify" }
+  - { share: "TEST$", dl: "DL_TEST_R", gg: "GG_Developpement", rights: "ReadAndExecute" }
+  # Le Coffre-fort
+  - { share: "CRYPTOVAULT$", dl: "DL_CRYPTOVAULT_F", gg: "GG_IT", rights: "FullControl" }
+  - { share: "CRYPTOVAULT$", dl: "DL_CRYPTOVAULT_RW_DEV", gg: "GG_Developpement", rights: "Modify" }
+  - { share: "CRYPTOVAULT$", dl: "DL_CRYPTOVAULT_RW_GPH", gg: "GG_Graphisme", rights: "Modify" }

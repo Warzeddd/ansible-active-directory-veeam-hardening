@@ -1,0 +1,19 @@
+---
+- name: Mises à jour de sécurité sur TOUT le parc Windows
+  hosts: serveur_windows, client_windows
+  tasks:
+    - name: Installer les mises à jour avec redémarrage automatique
+      ansible.windows.win_updates:
+        category_names:
+          - SecurityUpdates
+          - CriticalUpdates
+        reboot: true
+
+- name: Mises à jour du système sur TOUT le parc Linux
+  hosts: serveur_linux, client_linux
+  become: yes
+  tasks:
+    - name: Rafraîchir le cache APT et mettre à jour tous les paquets
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist

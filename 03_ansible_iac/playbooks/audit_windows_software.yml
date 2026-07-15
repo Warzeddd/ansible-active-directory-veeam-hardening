@@ -1,0 +1,125 @@
+<#
+.SYNOPSIS
+    Script d'audit des logiciels avec validation dynamique via les groupes Active Directory.
+.DESCRIPTION
+    Interroge l'AD via ADSI (sans module externe) pour récupérer les groupes métiers de l'utilisateur actif.
+    Croise la liste des logiciels installés avec la Blacklist et la Whitelist par département (Annexe B).
+.AUTHOR
+    Calix Hoëllard
+.VERSION
+    3.0 - Intégration de la validation RBAC (Role-Based Access Control)
+#>
+
+[CmdletBinding()]
+param (
+    [Parameter(Mandatory=$false)]
+    [string]$SharePath = "\\192.168.10.10\IT$\Audit"
+)
+
+try {
+    # 1. Matrice des logiciels autorisés (Whitelist par groupe AD)
+    $Whitelist = @{
+        "Tous"             = @("Office", "Windows 11", "Chrome", "Firefox", "7-Zip", "VLC", "Cryptomator")
+        "GG_Developpement" = @("Visual Studio", "Unity", "Git", "Rider", "Python", "Node.js", "Docker", "Postman", "Wwise", "Notepad\+\+")
+        "GG_IT"            = @("Visual Studio", "Git", "Python", "Docker", "Notepad\+\+")
+        "GG_Graphisme"     = @("Maya", "3ds Max", "Adobe", "Blender", "Substance")
+        "GG_Audio"         = @("Audacity", "Reaper", "Wwise")
+        "GG_Testeur"       = @("Unity")
+    }
+
+    # 2. Blacklist absolue
+    $Blacklist = @("uTorrent", "BitTorrent", "CCleaner", "Crack", "Keygen", "TeamViewer", "Office 2016", "Internet Explorer", "Miner", "Steam", "Epic Games")
+
+    $registryPaths = @(
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKLM:\Software\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    )
+
+    $Date = Get-Date -Format "yyyyMMdd_HHmmss"
+    $Nom_ordinateur = $env:COMPUTERNAME
+    $Utilisateur_Connecte = (Get-CimInstance -ClassName Win32_ComputerSystem).UserName
+
+    # 3. Récupération optimisée des groupes AD de l'utilisateur (zéro dépendance RSAT)
+    $UserGroups = @()
+    if (-not [string]::IsNullOrEmpty($Utilisateur_Connecte) -and $Utilisateur_Connecte -match "\\") {
+        $SamAccountName = ($Utilisateur_Connecte -split "\\")[1]
+        $Searcher = [adsisearcher]"(samaccountname=$SamAccountName)"
+        $UserObj = $Searcher.FindOne()
+        if ($UserObj) {
+            # Extraction pure du nom du groupe (ex: CN=GG_IT,OU=... -> GG_IT)
+            $UserGroups = $UserObj.Properties["memberof"] | ForEach-Object { ($_ -split ",")[0] -replace "CN=","" }
+        }
+    } else {
+        $Utilisateur_Connecte = "SYSTEM_OU_HORS_LIGNE"
+    }
+
+    if (-not (Test-Path -Path $SharePath)) { New-Item -ItemType Directory -Force -Path $SharePath | Out-Null }
+    $cheminDestination = Join-Path -Path $SharePath -ChildPath "audit_$($Nom_ordinateur)_$($Date).csv"
+
+    # 4. Parsing du registre et corrélation RBAC
+    Get-ItemProperty -Path $registryPaths -ErrorAction SilentlyContinue |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_.DisplayName) } |
+        Sort-Object DisplayName -Unique |
+        ForEach-Object {
+            $nomLogiciel = $_.DisplayName
+            $statut = "INCONNU - Non répertorié"
+
+            # A. Vérification Blacklist (Priorité absolue)
+            foreach ($interdit in $Blacklist) {
+                if ($nomLogiciel -match $interdit) {
+                    $statut = "CRITIQUE - Blacklisté"
+                    break
+                }
+            }
+
+            # B. Vérification Whitelist Commune
+            if ($statut -eq "INCONNU - Non répertorié") {
+                foreach ($autorise in $Whitelist["Tous"]) {
+                    if ($nomLogiciel -match $autorise) {
+                        $statut = "OK - Standard"
+                        break
+                    }
+                }
+            }
+
+            # C. Vérification Whitelist Métier (Basée sur les groupes de l'utilisateur)
+            if ($statut -eq "INCONNU - Non répertorié") {
+                foreach ($group in $UserGroups) {
+                    if ($Whitelist.ContainsKey($group)) {
+                        foreach ($autorise in $Whitelist[$group]) {
+                            if ($nomLogiciel -match $autorise) {
+                                $statut = "OK - Métier ($group)"
+                                break
+                            }
+                        }
+                    }
+                    if ($statut -match "^OK") { break }
+                }
+            }
+
+            # D. Détection des logiciels métiers installés sur le poste d'un utilisateur non autorisé
+            if ($statut -eq "INCONNU - Non répertorié") {
+                foreach ($key in $Whitelist.Keys | Where-Object { $_ -ne "Tous" }) {
+                    foreach ($autorise in $Whitelist[$key]) {
+                        if ($nomLogiciel -match $autorise) {
+                            $statut = "ALERTE - Hors périmètre métier (Requis: $key)"
+                            break
+                        }
+                    }
+                    if ($statut -match "^ALERTE") { break }
+                }
+            }
+
+            [PSCustomObject]@{
+                Machine = $Nom_ordinateur
+                Utilisateur = $Utilisateur_Connecte
+                Logiciel = $nomLogiciel
+                Version = $_.DisplayVersion
+                Editeur = $_.Publisher
+                Conformite = $statut
+            }
+        } | Export-Csv -Path $cheminDestination -NoTypeInformation -Encoding UTF8 -ErrorAction Stop
+
+} catch {
+    Write-Error "Erreur I/O : $_"
+}

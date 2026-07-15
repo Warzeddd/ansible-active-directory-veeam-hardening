@@ -1,0 +1,20 @@
+---
+- name: "FS | Créer l'arborescence racine"
+  ansible.windows.win_file:
+    path: "{{ fs_root }}"
+    state: directory
+
+- name: "FS | Créer les dossiers et activer le partage réseau"
+  ansible.windows.win_share:
+    name: "{{ item }}"
+    path: "{{ fs_root }}/{{ item }}"
+    full: "Tout le monde"
+  loop:
+    - "DIRECTION$"
+    - "DEV$"
+    - "GRAPH$"
+    - "IT$"
+    - "MARKETING$"
+    - "TEST$"
+    - "CRYPTOVAULT$"
+    - "SAUVEGARDE$"

@@ -1,0 +1,17 @@
+- name: "AD | Synchroniser les comptes utilisateurs (Création/Désactivation)"
+  microsoft.ad.user:
+    name: "{{ ((item.prenom | lower ~ '.' ~ item.nom | lower) | replace(' ', '') | replace('-', ''))[:20] }}"
+    firstname: "{{ item.prenom }}"
+    surname: "{{ item.nom }}"
+    password: "{{ default_password }}"
+    update_password: on_create
+    path: "OU={{ item.dept }},{{ ad_root_ou }}"
+    state: "{{ item.state }}"
+    enabled: "{{ 'yes' if item.state == 'present' else 'no' }}"
+    groups:
+      add:
+        - "GG_{{ item.dept }}"
+    attributes:
+      set:
+        pwdLastSet: 0
+  loop: "{{ employes }}"

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+"""
+.SYNOPSIS
+    Audit des permissions des fichiers critiques Ansible et Système.
+.DESCRIPTION
+    Ce script vérifie que les fichiers d'infrastructure ne sont pas lisibles
+    par d'autres utilisateurs (Others Read) et génère un rapport horodaté sur un partage réseau.
+.AUTHOR
+    Calix Hoëllard
+.VERSION
+    2.1 - Ajout des fichiers critiques système selon cahier des charges
+"""
+
+import os
+import stat
+from datetime import datetime
+
+# ==========================================
+# CONFIGURATION
+# ==========================================
+FICHIERS_A_VERIFIER = [
+    "/home/enterprise/enterprise-project/hosts.yml",
+    "/home/enterprise/enterprise-project/secrets.yml",
+    "/home/enterprise/.ssh",
+    "/etc/shadow"
+]
+CHEMIN_RAPPORT = "/mnt/audit/rapport.txt"
+
+# ==========================================
+# FONCTIONS
+# ==========================================
+def verifier_permission(chemin_fichier):
+    """Vérifie la permission de lecture pour les 'autres' sur un fichier donné."""
+    try:
+        infos_fichier = os.stat(chemin_fichier)
+        permissions = infos_fichier.st_mode
+
+        # st_mode & stat.S_IROTH vérifie si le bit de lecture "Others" est actif
+        if permissions & stat.S_IROTH:
+            return f"[ALERTE] Le fichier {chemin_fichier} est trop ouvert !"
+        else:
+            return f"[OK] Le fichier {chemin_fichier} est sécurisé."
+
+    except FileNotFoundError:
+        return f"[ERREUR] Le fichier {chemin_fichier} est introuvable."
+    except Exception as e:
+        return f"[ERREUR] Erreur inattendue sur {chemin_fichier} : {e}"
+
+def generer_rapport_audit():
+    """Exécute l'audit sur tous les fichiers et écrit un rapport groupé."""
+    date_audit = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lignes_rapport = [
+        f"\n{'='*50}",
+        f"AUDIT DE SECURITE DU {date_audit}",
+        f"{'='*50}"
+    ]
+
+    # 1. On récolte toutes les analyses en mémoire
+    for fichier in FICHIERS_A_VERIFIER:
+        resultat = verifier_permission(fichier)
+        lignes_rapport.append(resultat)
+        print(resultat)
+
+    # 2. On ouvre le fichier réseau UNE SEULE FOIS pour tout écrire
+    try:
+        with open(CHEMIN_RAPPORT, "a", encoding="utf-8") as f:
+            f.write("\n".join(lignes_rapport) + "\n")
+        print(f"\n✅ Rapport sauvegardé avec succès dans : {CHEMIN_RAPPORT}")
+
+    except PermissionError:
+        print(f"\n❌ ERREUR : Droits insuffisants pour écrire dans {CHEMIN_RAPPORT}. Le dossier est-il monté ?")
+    except Exception as e:
+        print(f"\n❌ ERREUR lors de l'écriture du rapport : {e}")
+
+# ==========================================
+# POINT D'ENTRÉE DU SCRIPT
+# ==========================================
+if __name__ == "__main__":
+    generer_rapport_audit()

@@ -1,0 +1,66 @@
+---
+- name: "AGDLP | Créer les groupes de Domaine Local (DL_)"
+  microsoft.ad.group:
+    name: "{{ item.dl }}"
+    scope: domainlocal
+    path: "{{ ad_root_ou }}"
+  loop: "{{ matrice_agdlp }}"
+
+- name: "AGDLP | Imbriquer les GG dans les DL (G -> DL)"
+  ansible.windows.win_powershell:
+    script: |
+      Import-Module ActiveDirectory
+      Add-ADGroupMember -Identity "{{ item.dl }}" -Members "{{ item.gg }}" -ErrorAction SilentlyContinue
+  loop: "{{ matrice_agdlp }}"
+
+- name: "AGDLP | Désactiver l'héritage NTFS"
+  ansible.windows.win_acl_inheritance:
+    path: "{{ fs_root }}/{{ item.share }}"
+    state: absent
+    reorganize: false
+  loop: "{{ matrice_agdlp | unique(attribute='share') }}"
+
+- name: "AGDLP | Nettoyer l'accès 'Tout le monde'"
+  ansible.windows.win_acl:
+    path: "{{ fs_root }}/{{ item.share }}"
+    user: "Tout le monde"
+    rights: FullControl
+    type: allow
+    state: absent
+  loop: "{{ matrice_agdlp | unique(attribute='share') }}"
+
+- name: "AGDLP | NETTOYAGE : Retirer les anciens GG_ des dossiers (Correction V1)"
+  ansible.windows.win_acl:
+    path: "{{ fs_root }}/{{ item.share }}"
+    user: "{{ item.gg }}"
+    rights: "{{ item.rights }}"
+    type: allow
+    state: absent
+  loop: "{{ matrice_agdlp }}"
+
+- name: "AGDLP | Garantir l'accès Système/Admin"
+  ansible.windows.win_acl:
+    path: "{{ fs_root }}/{{ item.share }}"
+    user: "Administrateurs"
+    rights: FullControl
+    type: allow
+    state: present
+  loop: "{{ matrice_agdlp | unique(attribute='share') }}"
+
+- name: "AGDLP | Garantir l'accès au compte Système (Indispensable pour VEEAM)"
+  ansible.windows.win_acl:
+    path: "{{ fs_root }}/{{ item.share }}"
+    user: "S-1-5-18"
+    rights: FullControl
+    type: allow
+    state: present
+  loop: "{{ matrice_agdlp | unique(attribute='share') }}"
+
+- name: "AGDLP | Appliquer les DL sur les dossiers (DL -> P)"
+  ansible.windows.win_acl:
+    path: "{{ fs_root }}/{{ item.share }}"
+    user: "{{ item.dl }}"
+    rights: "{{ item.rights }}"
+    type: allow
+    state: present
+  loop: "{{ matrice_agdlp }}"
